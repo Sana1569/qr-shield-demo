@@ -477,15 +477,48 @@ async function runExplain(r) {
         el("figcaption", { text: item.caption || "" })));
     });
     box.append(el("h4", { text: "Which parts of the QR code the model used (red = more important)" }), gallery);
-    if (data[1]) box.append(el("pre", { class: "xai-note", text: stripMarkdown(data[1]) }));
+    if (data[1]) box.append(renderMarkdownNote(data[1]));
   } catch (err) {
     box.innerHTML = "";
     box.append(el("p", { class: "error", text: err instanceof ApiError ? err.message : "The explanation could not be computed." }));
   }
 }
 
-function stripMarkdown(md) {
-  return md.replace(/\*\*(.*?)\*\*/g, "$1").replace(/^\|[-| ]+\|$/gm, "").replace(/\n{3,}/g, "\n\n").trim();
+// Renders the Space's markdown note (paragraphs, **bold**, one pipe table) as safe DOM nodes.
+function renderMarkdownNote(md) {
+  const box = el("div", { class: "xai-note" });
+  const inline = (text) => {
+    const span = el("span");
+    text.split(/(\*\*[^*]+\*\*)/g).forEach((part) => {
+      if (/^\*\*[^*]+\*\*$/.test(part)) span.append(el("strong", { text: part.slice(2, -2) }));
+      else if (part) span.append(document.createTextNode(part));
+    });
+    return span;
+  };
+  const lines = md.split("\n");
+  let table = null;
+  for (const line of lines) {
+    const t = line.trim();
+    if (t.startsWith("|")) {
+      if (/^\|[\s:|-]+\|$/.test(t)) continue; // separator row
+      const cells = t.slice(1, -1).split("|").map((c) => c.trim());
+      if (!table) {
+        table = el("table", { class: "result-table" });
+        const tr = el("tr");
+        cells.forEach((c) => tr.append(el("th", {}, inline(c))));
+        table.append(el("thead", {}, tr), el("tbody"));
+        box.append(table);
+      } else {
+        const tr = el("tr");
+        cells.forEach((c) => tr.append(el("td", {}, inline(c))));
+        table.querySelector("tbody").append(tr);
+      }
+    } else {
+      table = null;
+      if (t) box.append(el("p", {}, inline(t)));
+    }
+  }
+  return box;
 }
 
 /* ------------------------------------------------------------------ UI: server traffic */
@@ -521,16 +554,24 @@ async function runFlows(blob, filename, title) {
     const headers = (table && table.headers) || [];
     const rows = (table && table.data) || [];
     const iPred = headers.indexOf("predicted"), iConf = headers.indexOf("confidence");
+    const iTrue = headers.indexOf("true label"), iNote = headers.indexOf("note");
     const attacks = rows.filter((r) => r[iPred] !== "Benign").length;
     box.append(el("div", { class: attacks ? "verdict verdict-bad" : "verdict verdict-good" },
       el("div", { class: "verdict-title", text: attacks ? `${attacks} of ${rows.length} flows flagged as attacks` : `All ${rows.length} flows classified as benign` }),
       el("div", { text: `Sample sent: ${title}` })));
-    const t = el("table", { class: "result-table" }, el("thead", {}, el("tr", {},
-      el("th", { text: "Flow" }), el("th", { text: "Predicted" }), el("th", { text: "Confidence" }))));
+    const head = el("tr", {}, el("th", { text: "Flow" }));
+    if (iTrue >= 0) head.append(el("th", { text: "True label (from CSV)" }));
+    head.append(el("th", { text: "Predicted" }), el("th", { text: "Confidence" }));
+    const t = el("table", { class: "result-table" }, el("thead", {}, head));
     const body = el("tbody");
-    rows.forEach((r, i) => body.append(el("tr", { class: r[iPred] === "Benign" ? "good" : "bad" },
-      el("td", { text: String(i + 1) }), el("td", {}, el("strong", { text: r[iPred] })),
-      el("td", { text: `${(Number(r[iConf]) * 100).toFixed(1)}%` }))));
+    rows.forEach((r, i) => {
+      const tr = el("tr", { class: r[iPred] === "Benign" ? "good" : "bad" }, el("td", { text: String(i + 1) }));
+      if (iTrue >= 0) tr.append(el("td", { text: String(r[iTrue]) }));
+      tr.append(el("td", {}, el("strong", { text: r[iPred] }),
+        iNote >= 0 && r[iNote] ? el("small", { class: "muted", text: ` (${r[iNote]})` }) : null),
+        el("td", { text: `${(Number(r[iConf]) * 100).toFixed(1)}%` }));
+      body.append(tr);
+    });
     t.append(body);
     box.append(t);
   } catch (err) {
@@ -587,6 +628,10 @@ function init() {
     if (file) runFlows(file, file.name, file.name);
   });
   $("#retry-status").addEventListener("click", checkModel);
+  window.addEventListener("hashchange", () => {
+    const id = (location.hash || "").slice(1);
+    if (id && (!state.scenario || id !== state.scenario.id)) selectScenario(id);
+  });
   selectScenario((location.hash || "").slice(1) || window.SCENARIOS[0].id);
   checkModel();
 }

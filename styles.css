@@ -16,6 +16,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -163,7 +164,9 @@ img.pixel { image-rendering: pixelated; width: 220px; height: 220px; border: 1px
 .xai-gallery { display: flex; gap: 12px; flex-wrap: wrap; }
 .xai-gallery img.pixel { width: 180px; height: 180px; }
 .xai-gallery figure { margin: 0; }
-.xai-note { white-space: pre-wrap; font-size: 12.5px; background: #f8f9fb; border: 1px solid var(--line); border-radius: 8px; padding: 10px; overflow-x: auto; }
+.xai-note { font-size: 13px; background: #f8f9fb; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-top: 12px; overflow-x: auto; }
+.xai-note p { margin: 6px 0; }
+.xai-note .result-table { margin: 8px 0; background: #fff; }
 
 .about ul { margin: 6px 0 0; padding-left: 20px; }
 .about li { margin-bottom: 4px; }
