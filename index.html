@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=5">
+  <link rel="stylesheet" href="styles.css?v=6">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'><rect width='7' height='7' fill='%231f3a5f'/><rect x='1' y='1' width='5' height='5' fill='white'/><rect x='2' y='2' width='3' height='3' fill='%231f3a5f'/></svg>">
 </head>
 <body>
@@ -23,6 +23,7 @@
         <a href="#demo">Demonstration</a>
         <a href="#use-cases">Use cases</a>
         <a href="#limitations">Limitations</a>
+        <a href="live.html" class="nav-live">Live scanner</a>
       </nav>
       <div class="model-state">
         <span id="model-status" class="status status-checking"><span class="dot" aria-hidden="true"></span><span id="model-status-text">Connecting to model</span></span>
@@ -42,6 +43,7 @@
       <p class="links">
         <a id="space-link" target="_blank" rel="noopener">Model on Hugging Face</a>
         <a href="https://github.com/Sana1569/qr-shield-demo" target="_blank" rel="noopener">Source code on GitHub</a>
+        <a href="live.html">Live scanner for phones</a>
       </p>
       <div class="abstract">
         <h2 class="abstract-title">Abstract</h2>
@@ -100,7 +102,7 @@
 
     <section id="demo" class="section wrap">
       <h2>Demonstration</h2>
-      <p class="lead">Choose a use case, load a benign or malicious QR code, and classify its fields. Network attacks are shown separately as traffic reaching the server behind the code.</p>
+      <p class="lead">Choose a use case, load a benign or malicious QR code, and classify its fields. Network attacks are shown separately as traffic reaching the server behind the code. To scan printed or on-screen codes with a phone camera in real time, open the <a href="live.html">live scanner</a>.</p>
 
       <div class="demo">
         <nav class="scenario-nav" aria-label="Use cases">
@@ -203,8 +205,8 @@
 
   <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
-  <script src="scenarios.js?v=5"></script>
-  <script src="flows.js?v=5"></script>
-  <script src="app.js?v=5"></script>
+  <script src="scenarios.js?v=6"></script>
+  <script src="flows.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

@@ -25,6 +25,15 @@ This site has no server code: the browser calls the Space's public Gradio API di
 | Attendance terminal | `EMP:` record | SQL injection authentication bypass | SQL Injection |
 | Scan any QR | Anything | Any SQLi or XSS payload | SQL Injection, XSS |
 
+## Pages
+
+| Page | Purpose |
+|---|---|
+| `index.html` | Overview, method figure, interactive demonstration by use case, use-case table, limitations |
+| `live.html` | Live scanner: continuous camera scanning on a phone, automatic classification, session history, and a sheet of test codes to scan from a second screen |
+
+For a live demonstration, open `live.html` on a laptop, scan its "Open on a phone" code with the phone, then point the phone at the test codes on the laptop screen.
+
 ## How it works
 
 1. **QR code:** pick a genuine or malicious preset, type content, scan with the camera, or
@@ -46,6 +55,7 @@ This site has no server code: the browser calls the Space's public Gradio API di
 | `index.html` | Page layout |
 | `styles.css` | Styling |
 | `app.js` | API calls, QR parsing, camera and upload scanning, results |
+| `live.html`, `live.css`, `live.js` | Live scanner page (reuses `app.js`) |
 | `scenarios.js` | Scenario definitions and QR presets |
 | `flows.js` | Synthetic flow samples for the server-side monitor |
 

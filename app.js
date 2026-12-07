@@ -698,7 +698,7 @@ function init() {
   checkModel();
 }
 
-if (typeof window !== "undefined" && typeof document !== "undefined" && !window.__QR_SHIELD_TEST__) {
+if (typeof window !== "undefined" && typeof document !== "undefined" && !window.__QR_SHIELD_TEST__ && !window.QR_SHIELD_NO_INIT) {
   document.addEventListener("DOMContentLoaded", init);
 }
 if (typeof module !== "undefined") module.exports = { parseQrContent, fieldsToCheck };

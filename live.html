@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f3a5f">
+  <title>Live scanner: Malicious QR Code Threat Detection</title>
+  <meta name="description" content="Point a phone camera at a QR code and classify its fields with the QR-ViT model in real time.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@400;500&family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="live.css?v=6">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7'><rect width='7' height='7' fill='%231f3a5f'/><rect x='1' y='1' width='5' height='5' fill='white'/><rect x='2' y='2' width='3' height='3' fill='%231f3a5f'/></svg>">
+</head>
+<body class="live-page">
+  <header class="masthead">
+    <div class="wrap masthead-inner">
+      <a class="mark" href="./" aria-label="Back to the main page">
+        <svg viewBox="0 0 7 7" width="28" height="28" aria-hidden="true"><rect width="7" height="7"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3"/></svg>
+        <span>QR Shield</span>
+      </a>
+      <nav class="masthead-nav" aria-label="Pages">
+        <a href="./">Overview and demonstration</a>
+        <a href="live.html" aria-current="page">Live scanner</a>
+      </nav>
+      <div class="model-state">
+        <span id="model-status" class="status status-checking"><span class="dot" aria-hidden="true"></span><span id="model-status-text">Connecting to model</span></span>
+        <a id="wake-link" class="btn btn-small" target="_blank" rel="noopener" hidden>Wake model</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap live-layout">
+    <section class="live-main" aria-labelledby="live-title">
+      <h1 id="live-title" class="live-title">Live scanner</h1>
+      <p class="lead live-lead">Point the camera at a QR code. Each code is read on the device, split into fields, and classified by the model as soon as it comes into view.</p>
+
+      <div id="scanner" class="scanner">
+        <video id="live-video" playsinline muted autoplay></video>
+        <canvas id="live-overlay" class="scanner-overlay" aria-hidden="true"></canvas>
+        <div class="viewfinder" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+        <div id="scanner-idle" class="scanner-idle">
+          <p>The camera starts only when you allow it. Images stay on this device; only the decoded text of each field is sent to the model.</p>
+          <button id="start-btn" class="btn btn-primary" type="button">Start camera</button>
+        </div>
+        <p id="scanner-hint" class="scanner-hint" hidden>Searching for a QR code</p>
+      </div>
+
+      <div class="scanner-controls">
+        <button id="stop-btn" class="btn" type="button" hidden>Stop camera</button>
+        <button id="switch-btn" class="btn" type="button" hidden>Switch camera</button>
+        <button id="torch-btn" class="btn" type="button" aria-pressed="false" hidden>Torch</button>
+        <label class="btn file-btn">Use a photo<input id="photo-input" type="file" accept="image/*" capture="environment"></label>
+      </div>
+      <p id="camera-error" class="camera-error" role="alert" hidden></p>
+
+      <section class="history" aria-labelledby="history-title">
+        <div class="history-head">
+          <h2 id="history-title">Scans in this session</h2>
+          <button id="clear-history" class="btn btn-quiet btn-small" type="button" hidden>Clear</button>
+        </div>
+        <ol id="history-list" class="history-list"></ol>
+        <p id="history-empty" class="muted">No codes scanned yet.</p>
+      </section>
+    </section>
+
+    <aside class="live-side" aria-labelledby="codes-title">
+      <div class="phone-card">
+        <h2>Open on a phone</h2>
+        <div class="phone-card-body">
+          <div id="page-qr" class="page-qr" aria-label="QR code that opens this page"></div>
+          <p>Scan this code with the phone's camera app to open the live scanner there, then point the phone at the test codes below.</p>
+        </div>
+        <p class="muted page-url"><code id="page-url"></code></p>
+      </div>
+
+      <details id="codes" class="codes">
+        <summary><h2 id="codes-title">Test codes</h2><span class="muted">Benign and attack samples from each use case</span></summary>
+        <label class="label" for="codes-filter">Use case</label>
+        <select id="codes-filter" class="select"></select>
+        <div id="codes-grid" class="codes-grid"></div>
+      </details>
+    </aside>
+  </main>
+
+  <div id="sheet" class="sheet" role="dialog" aria-modal="false" aria-labelledby="sheet-title" hidden>
+    <div class="sheet-inner">
+      <div id="sheet-verdict" class="verdict"><div class="verdict-title" id="sheet-title"></div><div id="sheet-sub"></div></div>
+      <p class="label">Decoded content <span id="sheet-type" class="tag"></span></p>
+      <p id="sheet-content" class="sheet-content"></p>
+      <div id="sheet-fields"></div>
+      <p id="sheet-note" class="verdict-note" hidden>The current model has no benign class for web text, so harmless fields are also labelled SQL Injection or XSS.</p>
+      <div class="sheet-actions">
+        <button id="next-btn" class="btn btn-primary" type="button">Scan next code</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer wrap">
+    <p>QR Shield is a research prototype for an MS thesis. Test codes use fictional organisations and reserved <code>.example</code> domains.</p>
+  </footer>
+
+  <script>window.QR_SHIELD_NO_INIT = true;</script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="scenarios.js?v=6"></script>
+  <script src="app.js?v=6"></script>
+  <script src="live.js?v=6"></script>
+</body>
+</html>

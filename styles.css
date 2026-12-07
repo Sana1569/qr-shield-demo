@@ -50,6 +50,7 @@ code, .mono { font-family: var(--mono); font-size: 0.88em; }
 .masthead-nav { display: flex; gap: 22px; flex: 1; }
 .masthead-nav a { color: var(--ink-soft); text-decoration: none; font-size: 15px; }
 .masthead-nav a:hover { color: var(--navy); }
+.masthead-nav .nav-live { color: var(--navy); font-weight: 600; }
 .model-state { display: flex; align-items: center; gap: 8px; }
 .status { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; color: var(--ink-soft); }
 .status .dot { width: 8px; height: 8px; border-radius: 50%; background: #9aa3ad; }
