@@ -296,12 +296,55 @@ function buildScenarioList() {
   const list = $("#scenario-list");
   for (const s of window.SCENARIOS) {
     list.append(el("button", {
-      class: "scenario-item", "data-id": s.id, type: "button",
+      class: "scenario-item", "data-id": s.id, type: "button", role: "tab",
       onclick: () => selectScenario(s.id),
-    }, el("span", { class: "scenario-icon", text: s.icon }),
-       el("span", { class: "scenario-text" },
-         el("strong", { text: s.title }),
-         el("small", { text: s.attack }))));
+    }, el("strong", { text: s.title }), el("small", { text: s.attack })));
+  }
+}
+
+function buildUseCaseTable() {
+  const body = $("#use-case-table tbody");
+  for (const s of window.SCENARIOS) {
+    body.append(el("tr", {},
+      el("td", {}, el("a", { href: `#${s.id}`, text: s.title })),
+      el("td", { text: s.where || "" }),
+      el("td", { text: s.attack }),
+      el("td", { text: s.classes.join(", ") })));
+  }
+}
+
+// Figure 1: an example payload encoded exactly as the model receives it, with the ViT patch grid.
+function renderFigure() {
+  const payload = "' OR '1'='1' --";
+  const text = `Sentence: ${payload}\n`;
+  $("#fig-payload").textContent = payload;
+  const box = $("#fig-input");
+  try {
+    const qr = qrcode(0, "L");
+    qr.addData(text, "Byte");
+    qr.make();
+    const n = qr.getModuleCount();
+    const total = n + 8; // pyqrcode PNG: 4-module quiet zone on each side
+    const unit = 128 / total;
+    let rects = "";
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) {
+          rects += `<rect x="${((c + 4) * unit).toFixed(3)}" y="${((r + 4) * unit).toFixed(3)}" width="${(unit + 0.02).toFixed(3)}" height="${(unit + 0.02).toFixed(3)}"/>`;
+        }
+      }
+    }
+    let grid = "";
+    for (let i = 0; i <= 21; i++) {
+      const p = i * 6;
+      grid += `<line x1="${p}" y1="0" x2="${p}" y2="126"/><line x1="0" y1="${p}" x2="126" y2="${p}"/>`;
+    }
+    box.innerHTML =
+      `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR image with 21 by 21 patch grid">` +
+      `<rect width="128" height="128" fill="#fff"/><g fill="#000">${rects}</g>` +
+      `<g stroke="#1f3a5f" stroke-opacity="0.55" stroke-width="0.35">${grid}</g></svg>`;
+  } catch (_) {
+    box.textContent = "";
   }
 }
 
@@ -310,29 +353,36 @@ function selectScenario(id) {
   const s = window.SCENARIOS.find((x) => x.id === id) || window.SCENARIOS[0];
   s.expectedType = parseQrContent(s.legit).type;
   state.scenario = s;
-  document.querySelectorAll(".scenario-item").forEach((b) =>
-    b.classList.toggle("active", b.dataset.id === s.id));
-  $("#sc-icon").textContent = s.icon;
+  document.querySelectorAll(".scenario-item").forEach((b) => {
+    const on = b.dataset.id === s.id;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-selected", String(on));
+  });
   $("#sc-title").textContent = s.title;
   $("#sc-brand").textContent = s.brand;
   $("#sc-story").textContent = s.story;
   $("#sc-attack").textContent = s.attack;
   $("#sc-format").textContent = s.format;
-  const classes = $("#sc-classes");
-  classes.innerHTML = "";
-  s.classes.forEach((c) => classes.append(el("span", { class: "pill", text: c })));
+  $("#sc-classes").textContent = s.classes.join(", ");
 
   const presets = $("#presets");
   presets.innerHTML = "";
-  presets.append(el("button", { class: "btn btn-good", type: "button", onclick: () => loadContent(s.legit) }, "Genuine QR"));
-  s.attacks.forEach((a) => presets.append(el("button", {
-    class: "btn btn-bad", type: "button", onclick: () => loadContent(a.content),
-  }, a.name)));
+  const samples = [{ name: "Benign sample", content: s.legit, kind: "benign" },
+    ...s.attacks.map((a) => ({ ...a, kind: /legitimate/i.test(a.name) ? "benign" : "attack" }))];
+  samples.forEach((smp) => presets.append(el("button", {
+    class: "btn btn-sample", type: "button", "data-kind": smp.kind, "aria-pressed": "false",
+    onclick: (e) => {
+      presets.querySelectorAll(".btn-sample").forEach((b) => b.setAttribute("aria-pressed", "false"));
+      e.currentTarget.setAttribute("aria-pressed", "true");
+      loadContent(smp.content);
+    },
+  }, smp.name)));
+  presets.firstChild.setAttribute("aria-pressed", "true");
 
   buildTrafficPanel(s);
   loadContent(s.legit);
   clearResults();
-  history.replaceState(null, "", `#${s.id}`);
+  history.replaceState(null, "", `${location.pathname}${location.search}#${s.id}`);
 }
 
 function loadContent(text) {
@@ -401,18 +451,18 @@ async function runCheck() {
 }
 
 function renderFieldResults(rows) {
-  const table = el("table", { class: "result-table" },
+  const table = el("table", { class: "data-table" },
     el("thead", {}, el("tr", {},
-      el("th", { text: "Field" }), el("th", { text: "Value" }), el("th", { text: "Model prediction" }),
-      el("th", { text: "Confidence" }), el("th", { text: "" }))));
+      el("th", { text: "Field" }), el("th", { text: "Value" }), el("th", { text: "Predicted class" }),
+      el("th", { class: "num", text: "Probability" }), el("th", { text: "" }))));
   const body = el("tbody");
-  rows.forEach((r, i) => {
-    body.append(el("tr", { class: r.malicious ? "bad" : "good" },
+  rows.forEach((r) => {
+    body.append(el("tr", {},
       el("td", {}, el("code", { text: r.field.name })),
       el("td", { class: "value-cell", text: r.field.value }),
-      el("td", {}, el("strong", { text: r.label })),
-      el("td", { text: r.confidence == null ? "–" : `${(r.confidence * 100).toFixed(1)}%` }),
-      el("td", {}, el("button", { class: "btn btn-small", type: "button", onclick: () => showModelView(r) }, "Details"))));
+      el("td", { class: r.malicious ? "cls-attack" : "cls-benign", text: r.label }),
+      el("td", { class: "num", text: r.confidence == null ? "n/a" : r.confidence.toFixed(3) }),
+      el("td", {}, el("button", { class: "btn btn-quiet btn-small", type: "button", onclick: () => showModelView(r) }, "Inspect"))));
   });
   table.append(body);
   const box = $("#field-results");
@@ -427,18 +477,18 @@ function renderVerdict(rows) {
     const kinds = [...new Set(bad.map((r) => r.label))].join(" and ");
     v.className = "verdict verdict-bad";
     v.innerHTML = "";
-    v.append(el("div", { class: "verdict-title", text: `Blocked: ${kinds} detected` }),
-      el("div", { text: `Suspicious field${bad.length > 1 ? "s" : ""}: ${bad.map((r) => r.field.name).join(", ")}. ` +
-        `The ${state.scenario.brand.replace(/ \(fictional\)$/, "")} system would refuse this QR code.` }));
+    v.append(el("div", { class: "verdict-title", text: `QR code rejected: ${kinds}` }),
+      el("div", { text: `Flagged field${bad.length > 1 ? "s" : ""}: ${bad.map((r) => r.field.name).join(", ")}. ` +
+        `The receiving system would refuse this code before it reaches the database or page.` }));
   } else {
     v.className = "verdict verdict-good";
     v.innerHTML = "";
-    v.append(el("div", { class: "verdict-title", text: "Allowed: no attack detected" }),
-      el("div", { text: "Every checked field was classified as benign." }));
+    v.append(el("div", { class: "verdict-title", text: "QR code accepted" }),
+      el("div", { text: "Every classified field was predicted Benign." }));
   }
   const web = rows.some((r) => r.label === "SQL Injection" || r.label === "XSS");
   if (web) v.append(el("div", { class: "verdict-note",
-    text: "Note: the current model has no benign class for web text, so it labels every field, harmless or not, as SQL Injection or XSS. See “About the model”." }));
+    text: "The current model has no benign class for web text, so harmless fields are also labelled SQL Injection or XSS (see Limitations)." }));
   showModelView(bad[0] || rows[0]);
 }
 
@@ -451,21 +501,21 @@ function showModelView(r) {
     el("span", { class: "prob-bar" }, el("span", { class: "prob-fill", style: `width:${(c.confidence * 100).toFixed(1)}%` })),
     el("span", { class: "prob-val", text: `${(c.confidence * 100).toFixed(1)}%` }))));
   box.append(
-    el("h4", { text: `Field “${r.field.name}”` }),
+    el("h5", { text: `Field “${r.field.name}”: model input and class probabilities` }),
     el("div", { class: "model-view-grid" },
       el("figure", {},
-        r.image ? el("img", { src: r.image, alt: "QR code the model classified", class: "pixel" }) : null,
-        el("figcaption", { text: "QR image the model classified (before resizing to 128 × 128)" })),
+        r.image ? el("img", { src: r.image, alt: "QR image the model classified", class: "pixel" }) : null,
+        el("figcaption", { text: "Encoded field, before resizing to 128 × 128" })),
       el("div", {}, probs,
-        el("p", { class: "muted", text: `Response time ${Math.round(r.ms)} ms` }),
-        el("button", { class: "btn", type: "button", onclick: () => runExplain(r) }, "Explain this prediction (XAI)"))));
+        el("p", { class: "muted", text: `Round-trip time ${Math.round(r.ms)} ms` }),
+        el("button", { class: "btn", type: "button", onclick: () => runExplain(r) }, "Explain prediction"))));
   $("#xai").innerHTML = "";
 }
 
 async function runExplain(r) {
   const box = $("#xai");
   box.innerHTML = "";
-  box.append(el("p", { class: "muted", text: `Running ${XAI_METHODS.join(" and ")}… this takes about 10 seconds on the CPU.` }));
+  box.append(el("p", { class: "muted", text: `Computing ${XAI_METHODS.join(" and ")} maps (about 10 seconds on CPU).` }));
   try {
     const data = await callApi("explain_payload", [r.field.value.slice(0, MAX_FIELD_CHARS), XAI_METHODS]);
     box.innerHTML = "";
@@ -476,7 +526,7 @@ async function runExplain(r) {
       if (url) gallery.append(el("figure", {}, el("img", { src: url, alt: item.caption || "explanation", class: "pixel" }),
         el("figcaption", { text: item.caption || "" })));
     });
-    box.append(el("h4", { text: "Which parts of the QR code the model used (red = more important)" }), gallery);
+    box.append(el("h5", { text: "Explanation maps (red marks the regions that most support the predicted class)" }), gallery);
     if (data[1]) box.append(renderMarkdownNote(data[1]));
   } catch (err) {
     box.innerHTML = "";
@@ -503,7 +553,7 @@ function renderMarkdownNote(md) {
       if (/^\|[\s:|-]+\|$/.test(t)) continue; // separator row
       const cells = t.slice(1, -1).split("|").map((c) => c.trim());
       if (!table) {
-        table = el("table", { class: "result-table" });
+        table = el("table", { class: "data-table" });
         const tr = el("tr");
         cells.forEach((c) => tr.append(el("th", {}, inline(c))));
         table.append(el("thead", {}, tr), el("tbody"));
@@ -533,9 +583,9 @@ function buildTrafficPanel(s) {
   s.traffic.samples.forEach((key) => {
     const sample = window.FLOW_SAMPLES[key];
     buttons.append(el("button", {
-      class: key === "normal" ? "btn btn-good" : "btn btn-bad", type: "button",
+      class: "btn btn-sample", "data-kind": key === "normal" ? "benign" : "attack", type: "button",
       onclick: () => runFlows(new Blob([sample.csv], { type: "text/csv" }), `${key}.csv`, sample.label),
-    }, key === "normal" ? "Send normal traffic" : `Send ${sample.label} traffic`));
+    }, key === "normal" ? "Normal traffic sample" : `${sample.label} sample`));
   });
   $("#traffic-results").innerHTML = "";
 }
@@ -557,19 +607,19 @@ async function runFlows(blob, filename, title) {
     const iTrue = headers.indexOf("true label"), iNote = headers.indexOf("note");
     const attacks = rows.filter((r) => r[iPred] !== "Benign").length;
     box.append(el("div", { class: attacks ? "verdict verdict-bad" : "verdict verdict-good" },
-      el("div", { class: "verdict-title", text: attacks ? `${attacks} of ${rows.length} flows flagged as attacks` : `All ${rows.length} flows classified as benign` }),
-      el("div", { text: `Sample sent: ${title}` })));
+      el("div", { class: "verdict-title", text: attacks ? `${attacks} of ${rows.length} flows classified as attacks` : `All ${rows.length} flows classified as Benign` }),
+      el("div", { text: `Sample: ${title}` })));
     const head = el("tr", {}, el("th", { text: "Flow" }));
     if (iTrue >= 0) head.append(el("th", { text: "True label (from CSV)" }));
-    head.append(el("th", { text: "Predicted" }), el("th", { text: "Confidence" }));
-    const t = el("table", { class: "result-table" }, el("thead", {}, head));
+    head.append(el("th", { text: "Predicted class" }), el("th", { class: "num", text: "Probability" }));
+    const t = el("table", { class: "data-table" }, el("thead", {}, head));
     const body = el("tbody");
     rows.forEach((r, i) => {
-      const tr = el("tr", { class: r[iPred] === "Benign" ? "good" : "bad" }, el("td", { text: String(i + 1) }));
+      const tr = el("tr", {}, el("td", { text: String(i + 1) }));
       if (iTrue >= 0) tr.append(el("td", { text: String(r[iTrue]) }));
-      tr.append(el("td", {}, el("strong", { text: r[iPred] }),
+      tr.append(el("td", { class: r[iPred] === "Benign" ? "cls-benign" : "cls-attack" }, r[iPred],
         iNote >= 0 && r[iNote] ? el("small", { class: "muted", text: ` (${r[iNote]})` }) : null),
-        el("td", { text: `${(Number(r[iConf]) * 100).toFixed(1)}%` }));
+        el("td", { class: "num", text: Number(r[iConf]).toFixed(3) }));
       body.append(tr);
     });
     t.append(body);
@@ -599,6 +649,8 @@ function showError(message) {
 
 function init() {
   buildScenarioList();
+  buildUseCaseTable();
+  renderFigure();
   $("#wake-link").href = SPACE_PAGE;
   $("#space-link").href = SPACE_PAGE;
   $("#qr-content").addEventListener("input", () => { onContentChanged(); clearResults(); });
@@ -628,11 +680,20 @@ function init() {
     if (file) runFlows(file, file.name, file.name);
   });
   $("#retry-status").addEventListener("click", checkModel);
-  window.addEventListener("hashchange", () => {
+  const scenarioFromHash = () => {
     const id = (location.hash || "").slice(1);
-    if (id && (!state.scenario || id !== state.scenario.id)) selectScenario(id);
+    return window.SCENARIOS.some((s) => s.id === id) ? id : null;
+  };
+  window.addEventListener("hashchange", () => {
+    const id = scenarioFromHash();
+    if (!id) return; // section links such as #method
+    if (!state.scenario || id !== state.scenario.id) selectScenario(id);
+    $("#demo").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   });
-  selectScenario((location.hash || "").slice(1) || window.SCENARIOS[0].id);
+  const initial = scenarioFromHash();
+  selectScenario(initial || window.SCENARIOS[0].id);
+  if (initial) setTimeout(() => $("#demo").scrollIntoView(), 50);
+  else history.replaceState(null, "", `${location.pathname}${location.search}`);
   checkModel();
 }
 

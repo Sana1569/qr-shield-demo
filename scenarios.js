@@ -13,7 +13,7 @@
 window.SCENARIOS = [
   {
     id: "payment",
-    icon: "🏦",
+    where: "Banking app and payment back end",
     title: "Bank payment QR",
     brand: "IVD Bank (fictional)",
     story:
@@ -33,7 +33,7 @@ window.SCENARIOS = [
   },
   {
     id: "canteen",
-    icon: "🍛",
+    where: "Ordering page and kitchen display",
     title: "Canteen table ordering",
     brand: "Campus Canteen (fictional)",
     story:
@@ -52,7 +52,7 @@ window.SCENARIOS = [
   },
   {
     id: "ticket",
-    icon: "🎫",
+    where: "Gate scanner and ticketing server",
     title: "Event ticket gate",
     brand: "CityArena Events (fictional)",
     story:
@@ -72,7 +72,7 @@ window.SCENARIOS = [
   },
   {
     id: "advert",
-    icon: "📢",
+    where: "Campaign landing page and web server",
     title: "Advertisement poster",
     brand: "NovaWear winter sale (fictional)",
     story:
@@ -92,7 +92,7 @@ window.SCENARIOS = [
   },
   {
     id: "iot",
-    icon: "📷",
+    where: "Device setup app, vendor database and the device",
     title: "IoT device pairing",
     brand: "HomeCam C1 smart camera (fictional)",
     story:
@@ -113,7 +113,7 @@ window.SCENARIOS = [
   },
   {
     id: "store",
-    icon: "🛒",
+    where: "Product page and inventory database",
     title: "Utility store product info",
     brand: "Utility Mart (fictional)",
     story:
@@ -131,7 +131,7 @@ window.SCENARIOS = [
   },
   {
     id: "attendance",
-    icon: "🪪",
+    where: "Attendance terminal database",
     title: "Attendance terminal",
     brand: "Dept. of Computing terminal (fictional)",
     story:
@@ -150,7 +150,7 @@ window.SCENARIOS = [
   },
   {
     id: "free",
-    icon: "🔎",
+    where: "Any QR reader",
     title: "Scan any QR",
     brand: "Free scan",
     story:
