@@ -317,8 +317,8 @@ function buildUseCaseTable() {
 function renderFigure() {
   const payload = "' OR '1'='1' --";
   const text = `Sentence: ${payload}\n`;
-  $("#fig-payload").textContent = payload;
-  const box = $("#fig-input");
+  document.querySelectorAll(".fig-payload").forEach((n) => { n.textContent = payload; });
+  const boxes = document.querySelectorAll(".fig-qr");
   try {
     const qr = qrcode(0, "L");
     qr.addData(text, "Byte");
@@ -339,12 +339,13 @@ function renderFigure() {
       const p = i * 6;
       grid += `<line x1="${p}" y1="0" x2="${p}" y2="126"/><line x1="0" y1="${p}" x2="126" y2="${p}"/>`;
     }
-    box.innerHTML =
-      `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="QR image with 21 by 21 patch grid">` +
+    const svg =
+      `<svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">` +
       `<rect width="128" height="128" fill="#fff"/><g fill="#000">${rects}</g>` +
       `<g stroke="#1f3a5f" stroke-opacity="0.55" stroke-width="0.35">${grid}</g></svg>`;
+    boxes.forEach((b) => { b.innerHTML = svg; });
   } catch (_) {
-    box.textContent = "";
+    boxes.forEach((b) => { b.textContent = ""; });
   }
 }
 
