@@ -191,13 +191,30 @@ function clearOverlay() {
 
 /* ------------------------------------------------------------------ classification */
 
+// Matches a scanned code to a known use case (same format and same host or record prefix),
+// so the live scanner checks the same user-controlled fields as the main page.
+function scenarioFor(text, parsed) {
+  const hostOf = (t) => { try { return new URL(t).host; } catch (_) { return null; } };
+  const prefixOf = (t) => (t.match(/^([A-Z]{2,6})[:|]/) || [])[1] || null;
+  for (const s of window.SCENARIOS) {
+    if (s.id === "free") continue;
+    const legitParsed = parseQrContent(s.legit);
+    if (legitParsed.type !== parsed.type) continue;
+    if (parsed.type === "URL" ? hostOf(s.legit) === hostOf(text) : prefixOf(s.legit) === prefixOf(text)) {
+      return { ...s, expectedType: legitParsed.type };
+    }
+  }
+  return null;
+}
+
 async function handleCode(text, source) {
   LIVE.busy = true;
   LIVE.lastText = text;
   if (navigator.vibrate) navigator.vibrate(60);
   const parsed = parseQrContent(text);
-  const fields = fieldsToCheck(parsed, ANY_QR);
-  openSheet(text, parsed);
+  const scenario = scenarioFor(text, parsed);
+  const fields = fieldsToCheck(parsed, scenario || ANY_QR);
+  openSheet(text, parsed, scenario);
 
   if (!fields.length) {
     setSheetVerdict("error", "Nothing to classify", "The code contains no text fields.");
@@ -232,14 +249,14 @@ async function handleCode(text, source) {
     setSheetVerdict("good", "QR code accepted", "Every field was predicted Benign.");
   }
   $("#sheet-note").hidden = !rows.some((r) => r.label === "SQL Injection" || r.label === "XSS");
-  addHistory({ text, type: parsed.type, rows, verdict: bad.length ? `Rejected: ${[...new Set(bad.map((r) => r.label))].join(", ")}` : "Accepted", bad: bad.length > 0, source, at: new Date() });
+  addHistory({ text, type: scenario ? scenario.title : parsed.type, rows, verdict: bad.length ? `Rejected: ${[...new Set(bad.map((r) => r.label))].join(", ")}` : "Accepted", bad: bad.length > 0, source, at: new Date() });
 }
 
 /* ------------------------------------------------------------------ result sheet */
 
-function openSheet(text, parsed) {
+function openSheet(text, parsed, scenario) {
   $("#sheet-content").textContent = text.length > 400 ? `${text.slice(0, 400)}…` : text;
-  $("#sheet-type").textContent = parsed.type;
+  $("#sheet-type").textContent = scenario ? `${parsed.type}, ${scenario.title}` : parsed.type;
   $("#sheet-fields").innerHTML = "";
   $("#sheet-note").hidden = true;
   $("#sheet").hidden = false;
