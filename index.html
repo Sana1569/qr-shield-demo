@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR Shield: malicious QR content detection demo</title>
+  <meta name="description" content="Research demo of a Vision Transformer that detects SQL injection, XSS and network attacks encoded in QR codes.">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛡️</text></svg>">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">🛡️</span>
+      <div>
+        <h1>QR Shield</h1>
+        <p>Malicious QR content detection with a Vision Transformer</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="model-status" class="status status-checking"><span class="dot"></span><span id="model-status-text">Connecting…</span></span>
+      <button id="retry-status" class="btn btn-small" type="button">Recheck</button>
+      <a id="wake-link" class="btn btn-small btn-primary" target="_blank" rel="noopener" hidden>Wake model</a>
+    </div>
+  </header>
+
+  <div class="banner">
+    <strong>Research prototype for an MS thesis.</strong>
+    All brands, accounts and websites in these scenarios are fictional, and every form uses made-up data.
+    Do not enter real passwords, card numbers or personal information.
+  </div>
+
+  <main class="layout">
+    <nav class="sidebar" aria-label="Scenarios">
+      <h2>Use cases</h2>
+      <div id="scenario-list"></div>
+    </nav>
+
+    <section class="content">
+      <article class="card scenario-head">
+        <div class="scenario-title">
+          <span id="sc-icon" class="big-icon"></span>
+          <div>
+            <h2 id="sc-title"></h2>
+            <p id="sc-brand" class="muted"></p>
+          </div>
+        </div>
+        <p id="sc-story"></p>
+        <dl class="facts">
+          <div><dt>Attack shown</dt><dd id="sc-attack"></dd></div>
+          <div><dt>QR format</dt><dd id="sc-format"></dd></div>
+          <div><dt>Model classes</dt><dd id="sc-classes" class="pills"></dd></div>
+        </dl>
+      </article>
+
+      <article class="card">
+        <h3>1. QR code</h3>
+        <div class="qr-grid">
+          <div class="qr-left">
+            <div id="qr-image" class="qr-image" aria-label="Generated QR code"></div>
+            <button id="download-btn" class="btn btn-small" type="button">Download QR</button>
+          </div>
+          <div class="qr-right">
+            <div id="presets" class="presets"></div>
+            <label for="qr-content" class="label">QR content (edit freely)</label>
+            <textarea id="qr-content" rows="3" spellcheck="false"></textarea>
+            <div class="scan-row">
+              <button id="camera-btn" class="btn" type="button">📷 Scan with camera</button>
+              <label class="btn file-btn">🖼️ Upload QR picture<input id="upload-input" type="file" accept="image/*"></label>
+            </div>
+            <div id="camera-panel" class="camera-panel" hidden>
+              <video id="camera-video" playsinline muted></video>
+              <p id="camera-msg" class="muted"></p>
+              <button id="camera-stop" class="btn btn-small" type="button">Stop camera</button>
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h3>2. Fields the application reads <span id="parsed-type" class="pill pill-soft"></span></h3>
+        <p class="muted">The scanner splits the QR content the way the receiving system would. Fields marked “checked” are user-controlled and go to the model.</p>
+        <div id="parsed-fields" class="fields"></div>
+        <button id="check-btn" class="btn btn-primary btn-wide" type="button">Check this QR with the model</button>
+        <div id="busy" class="busy" hidden><span class="spinner"></span><span id="busy-text"></span></div>
+      </article>
+
+      <article id="results" class="card" hidden>
+        <h3>3. Result</h3>
+        <div id="verdict" class="verdict"></div>
+        <div id="field-results"></div>
+        <div id="model-view" class="model-view"></div>
+        <div id="xai" class="xai"></div>
+      </article>
+
+      <article id="traffic" class="card" hidden>
+        <h3>4. Server-side monitor: <span id="traffic-server"></span></h3>
+        <p class="muted">
+          Flooding and brute-force attacks don't travel inside a QR code; they hit the server behind it.
+          Each button sends network flow records (CSE-CIC-IDS2018 format) to the model's network classes.
+          The built-in samples are synthetic placeholders; upload real CIC-IDS2018 rows for a real test.
+        </p>
+        <div id="traffic-buttons" class="presets"></div>
+        <label class="btn file-btn btn-small">Upload flow CSV<input id="flow-upload" type="file" accept=".csv,text/csv"></label>
+        <div id="traffic-results"></div>
+      </article>
+
+      <article class="card about">
+        <h3>About the model</h3>
+        <p>
+          A Vision Transformer classifies text encoded as a QR image into 9 classes: Benign, FTP-BruteForce,
+          DoS-GoldenEye, DDoS-HOIC, DoS-Hulk, DDoS-LOIC-UDP, Infiltration, SQL Injection and XSS.
+          It runs in the Hugging Face Space <a id="space-link" target="_blank" rel="noopener">sanawaheed0987/vit_9classes</a>;
+          this page calls its public API.
+        </p>
+        <h4>Known limitations of the current model</h4>
+        <ul>
+          <li>There is no benign class for web text, so every web field is labelled SQL Injection or XSS.</li>
+          <li>SQL Injection and XSS are separated mainly by QR code size, not by attack content, so short SQL injection is often labelled XSS. A retrained model is in progress.</li>
+          <li>Confidence scores are not calibrated: wrong answers can show 99% or more.</li>
+          <li>Phishing links, the most common malicious QR codes, are out of scope.</li>
+          <li>The Space sleeps when unused. The first request after a pause can take one to two minutes.</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <footer class="footer">
+    QR Shield demo · MS thesis research prototype · Model: QR-ViT (9 classes) on Hugging Face
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+  <script src="scenarios.js"></script>
+  <script src="flows.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
